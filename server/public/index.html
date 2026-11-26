@@ -58,6 +58,44 @@
 <label for="td" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">תיאור</label><input id="td" placeholder="מה היא עושה (שורה אחת)">
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="trec" style="width:auto"> משימה חוזרת (רצה אוטומטית)</label><label style="display:flex;gap:6px;align-items:center">שעה <input type="time" id="ttime" value="08:00" style="width:auto;padding:6px"></label><label style="display:flex;gap:6px;align-items:center">בתוקף עד <input type="date" id="tuntil" style="width:auto;padding:6px"></label></div><button class="btn" id="ts">הוסף משימה</button></div><div class="list" id="tl"></div></div>
 </div></div></div>
-<script src="app.js"></script>
+```html
+<script>
+(function(){
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mi = document.getElementById('mi'), ms = document.getElementById('ms'), msgs = document.getElementById('msgs');
+let voiceOn = localStorage.getItem('voiceOn') !== '0';
+const mic = document.createElement('button'); mic.className='btn alt'; mic.type='button'; mic.textContent='🎤'; mic.title='דבר';
+const spk = document.createElement('button'); spk.className='btn alt'; spk.type='button';
+const setSpk = () => spk.textContent = voiceOn ? '🔊' : '🔇'; setSpk();
+spk.onclick = () => { voiceOn = !voiceOn; localStorage.setItem('voiceOn', voiceOn?'1':'0'); if(!voiceOn) speechSynthesis.cancel(); setSpk(); };
+ms.after(mic, spk);
+let rec, listening = false, waitReply = 0;
+if (!SR) { mic.disabled = true; mic.title = 'הדפדפן לא תומך בזיהוי דיבור – נסה Chrome'; }
+else {
+rec = new SR(); rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = false;
+rec.onresult = e => {
+let t = ''; for (const r of e.results) t += r[0].transcript; mi.value = t;
+if (e.results[e.results.length-1].isFinal) { waitReply = 2; ms.click(); }
+};
+rec.onend = () => { listening = false; mic.textContent = '🎤'; };
+mic.onclick = () => { if (listening) { rec.stop(); return; } speechSynthesis.cancel(); listening = true; mic.textContent = '⏺️'; rec.start(); };
+}
+function say(text){
+if (!voiceOn || !text) return; speechSynthesis.cancel();
+const u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL';
+const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('he')); if (v) u.voice = v;
+speechSynthesis.speak(u);
+}
+new MutationObserver(list => {
+for (const m of list) for (const n of m.addedNodes) {
+if (n.nodeType !== 1 || n.classList.contains('typing')) continue;
+if (waitReply === 2) { waitReply = 1; continue; }
+if (waitReply === 1) { waitReply = 0; const c = n.cloneNode(true); c.querySelectorAll('time').forEach(x=>x.remove()); say(c.innerText.trim()); }
+}
+}).observe(msgs, { childList: true });
+})();
+</script>
+```
+  <script src="app.js"></script>
 </body>
 </html>
